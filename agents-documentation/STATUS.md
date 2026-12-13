@@ -1,5 +1,7 @@
 # Status: resume here
 
+**Latest release: v1.1.0 (2026-12-13), https://github.com/onezeroone-dev/OZO-AD-Active-Users-Report/releases/tag/v1.1.0.** Next step 1: the human signs and publishes 1.1.0 to the PowerShell Gallery; then verify it (`claude/knowledge/powershell-gallery-publishing.md`, "Checking a release after the human publishes"). The merge-release steps below are done.
+
 Last handoff: 2026-12-13, third pass (consultant): the human approved every decision (D13). **Ready for merge-release**, which the human asked for right after this handoff; then the human signs and publishes 1.1.0.
 
 Earlier pass: 2026-12-13, second pass (consultant, with Linny, Contesta, Pshelly and Commela)
