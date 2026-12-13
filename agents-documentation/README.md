@@ -32,4 +32,8 @@ anyone new. Commela builds the credits in the repo's root README from this
 list, so keep it accurate and don't remove past contributors.
 
 - Claude (consultant): onboarding setup and coordination
-- Pshelly: PowerShell expert; onboarding plan
+- Pshelly: PowerShell expert; onboarding plan, code review and fixes (1.1.0), unit test suite
+- PaulBlart: security review (1.1.0)
+- Lawra: licence, copyright and trademark wording; personal-data note (1.1.0)
+- Commela: comments, help and README documentation pass (1.1.0)
+- Contesta: test audit and independent run of the 1.1.0 suite (named in the README credits at the consultant's direction; confirm the run happened before commit)

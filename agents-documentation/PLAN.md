@@ -8,13 +8,13 @@ The script is understood, reviewed and fixed where needed, has documentation tha
 
 Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
 
-- [~] **M1: Understand the project**: what it does, its dependencies and its runtime assumptions are written down in KNOWLEDGE.md. First read done 2026-12-04. Plan: [plans/ozo-ad-active-users-report-onboarding-plan-1.md](plans/ozo-ad-active-users-report-onboarding-plan-1.md), section 1.
-- [ ] **M2: Initial code review**: Pshelly's review, grouped must fix / should fix / consider. Plan section 2.
-- [ ] **M3: Comments and documentation pass with Commela**: comments, comment-based help and README checked against the OZO house style. Plan section 3.
-- [ ] **M4: Automated test suite**: there is none (critical). A Pester suite with mocked unit tests and a separate lab-only set. Plan section 4.
+- [x] **M1: Understand the project**: what it does, its dependencies and its runtime assumptions are written down in KNOWLEDGE.md. First read done 2026-12-04; plan approved by the human 2026-12-13 (DECISIONS D12). Plan: [plans/ozo-ad-active-users-report-onboarding-plan-1.md](plans/ozo-ad-active-users-report-onboarding-plan-1.md), section 1.
+- [x] **M2: Initial code review**: Pshelly's review and fixes, 2026-12-13 (version 1.1.0). Plan section 2.
+- [x] **M3: Comments and documentation pass with Commela** (2026-12-13, Commela, with Lawra's licence wording and PaulBlart's F3): comments, comment-based help and README checked against the OZO house style. Plan section 3.
+- [~] **M4: Automated test suite**: unit suite done 2026-12-13 (69 tests after PaulBlart's fixes, 5.1 and 7); awaiting Contesta's audit; lab-only set not started. Plan section 4.
 
 ## Plan variants
 
 | Plan file | Status | Notes |
 |---|---|---|
-| `plans/ozo-ad-active-users-report-onboarding-plan-1.md` | Draft | Written by Pshelly 2026-12-04; awaiting the human's approval. |
+| `plans/ozo-ad-active-users-report-onboarding-plan-1.md` | Approved 2026-12-13 | Written by Pshelly 2026-12-04; M2-M4 carried out 2026-12-13 on the consultant's brief while the human was asleep (decisions marked for review); approved by the human 2026-12-13 (DECISIONS D12). |

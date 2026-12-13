@@ -1,0 +1,185 @@
+<#
+    .SYNOPSIS
+    Support functions for the OZO-AD-Active-Users-Report unit tests.
+    .DESCRIPTION
+    Dot-source this script in a BeforeAll block, then call Initialize-OZOTest there, Reset-OZOTestState in BeforeEach and Remove-OZOTest in AfterAll.
+
+    The tests run the script file itself, #Requires lines included, against fake modules that Initialize-OZOTest writes under the Pester TestDrive. Five safeguards keep a test from reaching a real domain or writing outside the TestDrive: the support script and the runner refuse an elevated session; module autoloading is off while the tests run, so a command with no fake fails instead of loading the real module; Invoke-OZOScript and Invoke-OZOChild refuse to run unless every fake command is the one PowerShell would call; a test checks that the script calls no command that isn't a fake or an allowed built-in; and the fake Export-Excel refuses any path outside the TestDrive.
+
+    Set the variable OZOScriptUnderTest before dot-sourcing to test another copy of the script, such as version 1.0.0.
+#>
+
+# Parameters
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '', Justification = 'The fake modules and the tests share one fake domain; it is removed in AfterAll.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Test helpers; they change only test state and the TestDrive.')]
+Param ()
+
+# Determine if the session is elevated
+If ((New-Object -TypeName Security.Principal.WindowsPrincipal -ArgumentList ([Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -eq $true) {
+    # Session is elevated; throw, so no test runs where a fake that failed to load could reach a real domain
+    throw "Run the unit tests in a session that isn't elevated. They use fake modules and never need Administrator rights."
+}
+
+# List the fake modules and their commands
+$script:OZOTestModules = [Ordered]@{
+    ActiveDirectory = @("Get-ADDomain")
+    ImportExcel     = @("Export-Excel")
+    OZO             = @("Get-OZO8601Date")
+    OZOAD           = @("Get-OZOADUsers")
+    OZOFiles        = @("Test-OZOPath")
+    OZOLogger       = @("New-OZOLogger")
+}
+# The script under test: the repository's copy unless the runner named another one
+$script:OZORepoScript = [System.IO.Path]::GetFullPath((Join-Path -Path $PSScriptRoot -ChildPath "..\..\ozo-ad-active-users-report.ps1"))
+$script:ScriptPath = $script:OZORepoScript
+If ([String]::IsNullOrEmpty($env:OZO_SCRIPT_UNDER_TEST) -eq $false) { $script:ScriptPath = [System.IO.Path]::GetFullPath($env:OZO_SCRIPT_UNDER_TEST) }
+
+# Initialize-OZOTest function
+Function Initialize-OZOTest {
+    $script:Root = (Get-Item -LiteralPath $TestDrive).FullName
+    $script:ModuleRoot = Join-Path -Path $script:Root -ChildPath "Modules"
+    # Write the fake modules
+    ForEach ($Name in $script:OZOTestModules.Keys) {
+        $Folder = Join-Path -Path $script:ModuleRoot -ChildPath $Name
+        $null = New-Item -ItemType Directory -Path $Folder -Force
+        Copy-Item -LiteralPath (Join-Path -Path $PSScriptRoot -ChildPath "OZOTestFakes.psm1") -Destination (Join-Path -Path $Folder -ChildPath ($Name + ".psm1"))
+        New-ModuleManifest -Path (Join-Path -Path $Folder -ChildPath ($Name + ".psd1")) -RootModule ($Name + ".psm1") -ModuleVersion "99.0.0" -FunctionsToExport $script:OZOTestModules[$Name] -CmdletsToExport @() -AliasesToExport @() -VariablesToExport @() -CompatiblePSEditions Desktop, Core
+    }
+    # Put the fake modules first, turn autoloading off and load them
+    $script:OldModulePath = $env:PSModulePath
+    $script:OldAutoLoading = Get-Variable -Name PSModuleAutoLoadingPreference -Scope Global -ValueOnly -ErrorAction SilentlyContinue
+    $env:PSModulePath = $script:ModuleRoot + ";" + $env:PSModulePath
+    Import-Module -Name Microsoft.PowerShell.Management, Microsoft.PowerShell.Utility, Microsoft.PowerShell.Security
+    $global:PSModuleAutoLoadingPreference = "None"
+    Reset-OZOTestState
+    ForEach ($Name in $script:OZOTestModules.Keys) {
+        Import-Module -Name (Join-Path -Path $script:ModuleRoot -ChildPath ($Name + "\" + $Name + ".psd1")) -Global -Force
+    }
+}
+
+# Remove-OZOTest function
+Function Remove-OZOTest {
+    Remove-Module -Name @($script:OZOTestModules.Keys) -Force -ErrorAction SilentlyContinue
+    $env:PSModulePath = $script:OldModulePath
+    # Determine if the preference was set before the tests
+    If ($null -eq $script:OldAutoLoading) {
+        Remove-Variable -Name PSModuleAutoLoadingPreference -Scope Global -ErrorAction SilentlyContinue
+    } Else {
+        $global:PSModuleAutoLoadingPreference = $script:OldAutoLoading
+    }
+    Remove-Variable -Name OZOTestState -Scope Global -ErrorAction SilentlyContinue
+}
+
+# Reset-OZOTestState function; see New-OZOTestState in OZOTestFakes.psm1 for the meaning of each property
+Function Reset-OZOTestState {
+    $global:OZOTestState = [PSCustomObject]@{
+        Users        = @((New-OZOTestUser -SamAccountName "mmartinez" -GivenName "Mae" -Surname "Martinez"), (New-OZOTestUser -SamAccountName "jchen" -GivenName "Jo" -Surname "Chen" -PwdDaysAgo 40), (New-OZOTestUser -SamAccountName "old" -GivenName "Ex" -Surname "Employee" -Enabled $false))
+        UsersMode    = "Enumerate"
+        Failures     = @{}
+        LoggerBroken = $false
+        OldImportExcel = $false
+        Calls        = [System.Collections.Generic.List[PSCustomObject]]::new()
+        Log          = [System.Collections.Generic.List[PSCustomObject]]::new()
+        Rows         = @()
+        SafeRoot     = $script:Root
+        CallFile     = $null
+    }
+}
+
+# New-OZOTestUser function; returns a fake user specification. PwdDaysAgo $null means the password was never set; ExpiryFileTime is a string, so that JSON keeps all 64 bits, and $null means the attribute is empty
+Function New-OZOTestUser ([String]$SamAccountName, [String]$GivenName, [String]$Surname, [Object]$PwdDaysAgo = 10, [Object]$ExpiryFileTime = "default", [Boolean]$Enabled = $true) {
+    If ($ExpiryFileTime -eq "default") { $ExpiryFileTime = [String](Get-Date -Year 2027 -Month 3 -Day 1 -Hour 9 -Minute 0 -Second 0 -Millisecond 0).ToFileTime() }
+    @{ SamAccountName = $SamAccountName; GivenName = $GivenName; Surname = $Surname; Title = "Analyst"; Office = "Denver"; Department = "IT"; Enabled = $Enabled; PwdDaysAgo = $PwdDaysAgo; ExpiryFileTime = $ExpiryFileTime }
+}
+
+# Assert-OZOTestSafe function; throws if PowerShell would call anything but a fake
+Function Assert-OZOTestSafe {
+    ForEach ($Name in $script:OZOTestModules.Keys) {
+        ForEach ($Command in $script:OZOTestModules[$Name]) {
+            $Found = Get-Command -Name $Command -ErrorAction SilentlyContinue
+            If ($null -eq $Found -or $null -eq $Found.Module -or $Found.Module.ModuleBase.StartsWith($script:ModuleRoot + "\", [StringComparison]::OrdinalIgnoreCase) -eq $false) {
+                throw ("Refusing to run the script: " + $Command + " is not the fake command.")
+            }
+        }
+    }
+}
+
+# New-OZOTestFolder function; creates a new folder under the TestDrive and returns it
+Function New-OZOTestFolder {
+    $Folder = Join-Path -Path $script:Root -ChildPath ("run-" + [Guid]::NewGuid().ToString("N"))
+    $null = New-Item -ItemType Directory -Path $Folder
+    return $Folder
+}
+
+# Invoke-OZOScript function; runs the script in this session and returns what happened. With -NoOutDir, the script gets no OutDir and uses the current location
+Function Invoke-OZOScript ([Hashtable]$Arguments = @{}, [Switch]$NoOutDir) {
+    Assert-OZOTestSafe
+    $Folder = New-OZOTestFolder
+    $Splat = @{}
+    If ($NoOutDir -eq $false) { $Splat["OutDir"] = $Folder }
+    ForEach ($Key in $Arguments.Keys) { $Splat[$Key] = $Arguments[$Key] }
+    $Output = @()
+    $Crash = $null
+    $ErrorsBefore = $global:Error.Count
+    # A sentinel tells "no exit" (the code is unchanged) from "exit 0"
+    $global:LASTEXITCODE = 42
+    Try {
+        $Output = @(& $script:ScriptPath @Splat)
+    } Catch {
+        # The script throws only for an unexpected error; most tests check that Crash is empty
+        $Crash = $_
+    }
+    return [PSCustomObject]@{
+        ExitCode  = $global:LASTEXITCODE
+        Crash     = $Crash
+        NewErrors = @($global:Error | Select-Object -First ($global:Error.Count - $ErrorsBefore))
+        Output    = $Output
+        Folder    = $Folder
+        Calls     = $global:OZOTestState.Calls
+        Log       = $global:OZOTestState.Log
+        Rows      = $global:OZOTestState.Rows
+        Files     = @(Get-ChildItem -LiteralPath $Folder -Force | Where-Object { $_.PSIsContainer -eq $false })
+    }
+}
+
+# Invoke-OZOChild function; runs a copy of the script with -File in a new process of the same PowerShell, with the fake modules first on PSModulePath, and returns what happened
+Function Invoke-OZOChild ([String[]]$Arguments = @(), [Hashtable]$State = @{}, [Switch]$NoOutDir, [String]$OutDir = $null) {
+    Assert-OZOTestSafe
+    $Folder = New-OZOTestFolder
+    $Copy = Join-Path -Path $Folder -ChildPath "ozo-ad-active-users-report.ps1"
+    Copy-Item -LiteralPath $script:ScriptPath -Destination $Copy
+    $Saved = @{ Users = @($global:OZOTestState.Users); UsersMode = "Enumerate"; Failures = @{}; LoggerBroken = $false; SafeRoot = $script:Root; CallFile = (Join-Path -Path $Folder -ChildPath "calls.txt") }
+    ForEach ($Key in $State.Keys) { $Saved[$Key] = $State[$Key] }
+    $StateFile = Join-Path -Path $Folder -ChildPath "state.json"
+    [System.IO.File]::WriteAllText($StateFile, (ConvertTo-Json -InputObject $Saved -Depth 5))
+    $Out = Join-Path -Path $Folder -ChildPath "out"
+    $null = New-Item -ItemType Directory -Path $Out
+    If ([String]::IsNullOrEmpty($OutDir) -eq $false) { $Out = $OutDir }
+    $Launch = @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", $Copy)
+    If ($NoOutDir -eq $false) { $Launch += @("-OutDir", $Out) }
+    $Launch += $Arguments
+    $OldState = $env:OZO_TEST_STATE
+    $OldPath = $env:PSModulePath
+    $env:OZO_TEST_STATE = $StateFile
+    Try {
+        $Exe = (Get-Process -Id $PID).Path
+        # Run from the folder, so a report written to the current location stays in the TestDrive
+        Push-Location -LiteralPath $Folder
+        [System.Environment]::CurrentDirectory = $Folder
+        $Text = @(& $Exe @Launch 2>&1 | ForEach-Object { [String]$_ }) -join "`n"
+        $ExitCode = $LASTEXITCODE
+    } Finally {
+        Pop-Location
+        [System.Environment]::CurrentDirectory = (Get-Location -PSProvider FileSystem).ProviderPath
+        $env:OZO_TEST_STATE = $OldState
+        $env:PSModulePath = $OldPath
+    }
+    $Calls = @(If (Test-Path -LiteralPath $Saved.CallFile) { Get-Content -LiteralPath $Saved.CallFile })
+    return [PSCustomObject]@{
+        ExitCode = $ExitCode
+        Text     = $Text
+        Calls    = $Calls
+        Folder   = $Folder
+        Reports  = @(Get-ChildItem -LiteralPath $Folder -Recurse -Filter "*.xlsx")
+    }
+}
