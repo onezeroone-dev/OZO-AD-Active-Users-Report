@@ -1,6 +1,8 @@
 # Status: resume here
 
-Last handoff: 2026-12-13, second pass (consultant, with Linny, Contesta, Pshelly and Commela)
+Last handoff: 2026-12-13, third pass (consultant): the human approved every decision (D13). **Ready for merge-release**, which the human asked for right after this handoff; then the human signs and publishes 1.1.0.
+
+Earlier pass: 2026-12-13, second pass (consultant, with Linny, Contesta, Pshelly and Commela)
 
 Version 1.1.0 is on `development`, brought to the house standard on 2026-12-13 while the human slept; the human approved the onboarding plan the same day (DECISIONS D12). Not released or published. Open questions were decided on the human's behalf in [DECISIONS.md](DECISIONS.md) D2-D11, each marked **For the human to review**.
 
@@ -21,11 +23,11 @@ Version 1.1.0 is on `development`, brought to the house standard on 2026-12-13 w
 
 ## Next steps
 
-1. **The human reviews:** D2-D11 (including the new D10 bullet: the formula wrapping is tested through the type the fake Export-Excel receives); the copyright start year 2025 (was the script published anywhere before 2025-05-21?); who runs the report, where (interactive or scheduled task), and who receives the workbook (personal data, D6); the proposals below.
+1. ~~The human reviews~~: done 2026-12-13 (DECISIONS D13): D2-D11 approved as recommended, start year 2025; who runs the report and receives the workbook is the using organisation's policy, not the script's. The proposals below weren't taken up.
 2. **Optional, Lawra:** a quick look at the README Acknowledgements (Linny's name added, same form as before).
 3. **Merge-release** when the human says so; then the human signs and publishes 1.1.0 to the Gallery. Ready from the test side: Contesta green and sound (73), AD lab run passed (Linny, 2026-12-13, LOG.md).
 
-## Proposals for the human (not implemented)
+## Proposals (not taken up, 2026-12-13; kept for a later cycle)
 
 - Write "Never" / "At next logon" in "Password Expiration Date" instead of an empty cell (changes workbook content; D5).
 - A safer default output folder, or a warning when OutDir is readable by everyone (D6).
@@ -41,4 +43,4 @@ Version 1.1.0 is on `development`, brought to the house standard on 2026-12-13 w
 
 ## Open questions
 
-- D2-D11, start year 2025, who runs the report and receives the workbook (step 1).
+- None.

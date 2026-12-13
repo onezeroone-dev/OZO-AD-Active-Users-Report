@@ -2,6 +2,12 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-13 Third pass: the human's review (handoff)
+
+- Agents: consultant
+- The human approved D2-D11 and start year 2025 (D13); who runs the report is the using organisation's policy; proposals not taken up. No code change.
+- Next: merge-release (the human asked for it after this handoff); the human signs and publishes 1.1.0.
+
 ## 2026-12-13 Second pass (handoff)
 
 - Agents: consultant, Linny, Contesta, Pshelly, Commela

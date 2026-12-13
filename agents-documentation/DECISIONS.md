@@ -86,3 +86,10 @@ supersedes the old one, and note that in the old entry.
 
 - **Decision:** 2026-12-13: the human approved the onboarding plan (all unapproved plans approved, said 2026-12-13); the consultant decided open questions on the human's behalf, entries marked 'For the human to review'.
 - **Why:** the human asked for the work to go ahead on best reasoning; D2-D11 record each choice so the human can reverse any of them.
+
+## D13: The human approved D2-D11 and the copyright start year; who runs the report is the organisation's policy (2026-12-13)
+
+- **Decision:** The human approved every decision marked **For the human to review** (D2-D11) as recommended, and the copyright start year 2025. Those entries stand as written; the "For the human to review" marks in them are now settled by this entry.
+- **Who runs the report and receives the workbook (D6, personal data):** not this project's concern. The human: the organisation using the script decides, through whom it lets install and use the ActiveDirectory module; the script gives no more access to directory data than `Get-ADUser` itself. The help's `.NOTES`, SECURITY.md and the README Personal data section stay as they are.
+- **Proposals not taken up (not built, kept for a later cycle):** "Never" / "At next logon" cells (D5), a safer default folder (D6), `-PassThru` (D7), raising the module minimums.
+- **Why:** The human's review, 2026-12-13.
