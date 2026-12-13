@@ -81,6 +81,7 @@ Function Reset-OZOTestState {
         Calls        = [System.Collections.Generic.List[PSCustomObject]]::new()
         Log          = [System.Collections.Generic.List[PSCustomObject]]::new()
         Rows         = @()
+        InputTypes   = @()
         SafeRoot     = $script:Root
         CallFile     = $null
     }
@@ -138,6 +139,7 @@ Function Invoke-OZOScript ([Hashtable]$Arguments = @{}, [Switch]$NoOutDir) {
         Calls     = $global:OZOTestState.Calls
         Log       = $global:OZOTestState.Log
         Rows      = $global:OZOTestState.Rows
+        InputTypes = $global:OZOTestState.InputTypes
         Files     = @(Get-ChildItem -LiteralPath $Folder -Force | Where-Object { $_.PSIsContainer -eq $false })
     }
 }

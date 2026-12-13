@@ -10,7 +10,7 @@
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'Get-OZOADUsers is the name that the script calls, kept by OZOAD as an alias.')]
 Param ()
 
-# New-OZOTestState function; private; Users holds one hashtable per user (see New-OZOTestUser in OZOTestSupport.ps1), UsersMode is "Enumerate" (OZOAD 1.1.0 and later) or "SingleArray" (OZOAD 1.0.0, which writes all users as one array), Failures holds an error message for each command that must fail ("Export-Excel-NonTerminating" makes Export-Excel write a non-terminating error), LoggerBroken makes the logger raise a .NET exception, OldImportExcel (read when the module loads) fakes an ImportExcel older than 7.8.5, Rows holds the cells that the fake Export-Excel wrote
+# New-OZOTestState function; private; Users holds one hashtable per user (see New-OZOTestUser in OZOTestSupport.ps1), UsersMode is "Enumerate" (OZOAD 1.1.0 and later) or "SingleArray" (OZOAD 1.0.0, which writes all users as one array), Failures holds an error message for each command that must fail ("Export-Excel-NonTerminating" makes Export-Excel write a non-terminating error), LoggerBroken makes the logger raise a .NET exception, OldImportExcel (read when the module loads) fakes an ImportExcel older than 7.8.5, Rows holds the cells that the fake Export-Excel wrote, InputTypes holds the .NET type name of each value that it received (null for a null value)
 Function New-OZOTestState ([String]$SafeRoot = $null) {
     $global:OZOTestState = [PSCustomObject]@{
         Users        = @()
@@ -21,6 +21,7 @@ Function New-OZOTestState ([String]$SafeRoot = $null) {
         Calls        = [System.Collections.Generic.List[PSCustomObject]]::new()
         Log          = [System.Collections.Generic.List[PSCustomObject]]::new()
         Rows         = @()
+        InputTypes   = @()
         SafeRoot     = $SafeRoot
         CallFile     = $null
     }
@@ -79,8 +80,13 @@ Function ConvertTo-OZOTestCell ($Value, [String[]]$NoHyperLinkConversion) {
     return $Value
 }
 
-# Invoke-OZOTestExport function; private; records the rows as cells (in OZOTestState.Rows) and writes a stand-in workbook holding them as JSON, so a test of a child process can read the cells too
+# Invoke-OZOTestExport function; private; records the .NET type of each value received (in OZOTestState.InputTypes), so a test can see what the script wrapped even where the cell rules give the same result, and the rows as cells (in OZOTestState.Rows), and writes a stand-in workbook holding them as JSON, so a test of a child process can read the cells too
 Function Invoke-OZOTestExport ([Object[]]$Rows, [String]$Path, [String[]]$NoHyperLinkConversion) {
+    $global:OZOTestState.InputTypes = @(ForEach ($Row in $Rows) {
+        $Type = [Ordered]@{}
+        ForEach ($Property in $Row.PSObject.Properties) { $Type[$Property.Name] = $(If ($null -eq $Property.Value) { $null } Else { $Property.Value.GetType().FullName }) }
+        [PSCustomObject]$Type
+    })
     $Cells = @(ForEach ($Row in $Rows) {
         $Cell = [Ordered]@{}
         ForEach ($Property in $Row.PSObject.Properties) { $Cell[$Property.Name] = ConvertTo-OZOTestCell -Value $Property.Value -NoHyperLinkConversion $NoHyperLinkConversion }

@@ -180,9 +180,10 @@ Describe "Report" {
         @($Export[0].Parameters["NoHyperLinkConversion"]) | Should -Be @("*")
         @($Run.Rows | Where-Object { $_.SamAccountName -eq "mmartinez" })[0].Office | Should -BeExactly "https://example.invalid/"
     }
-    It "writes text starting with '<Start>' as a plain text cell with the same visible text, so it can't become a formula (CWE-1236)" -ForEach @(
+    It "wraps text starting with '<Start>' before Export-Excel, which writes it as a text cell with the same visible text (CWE-1236)" -ForEach @(
         @{ Start = "="; Text = '=HYPERLINK("https://example.invalid/","Denver - see floor plan")' }
         @{ Start = "+"; Text = "+1+1" }
+        @{ Start = "+"; Text = "+5" }
         @{ Start = "-"; Text = "-1+1" }
         @{ Start = "-"; Text = "-5" }
         @{ Start = "@"; Text = "@SUM(1,1)" }
@@ -198,6 +199,9 @@ Describe "Report" {
         ForEach ($Column in @("Surname", "GivenName", "Title", "Office", "Department")) {
             $Run.Rows[0].$Column | Should -BeOfType [String]
             $Run.Rows[0].$Column | Should -BeExactly $Text
+            # ImportExcel 7.8.10 only turns = into a formula, so for + - and @ text the cell alone can't show the wrapping; Export-Excel must receive something other than a string
+            $Run.InputTypes[0].$Column | Should -Not -BeNullOrEmpty
+            $Run.InputTypes[0].$Column | Should -Not -Be "System.String"
         }
         $Run.Rows[0].SamAccountName | Should -BeExactly "mallory"
         @($Run.Rows[0].PSObject.Properties.Name) | Should -Be $script:Columns
@@ -217,9 +221,29 @@ Describe "Report" {
         $Run = Invoke-OZOScript
         $Row = @($Run.Rows | Where-Object { $_.SamAccountName -eq "jchen" })[0]
         $Row.Office | Should -BeExactly "Denver = HQ - 2nd floor"
+        $Run.InputTypes[1].Office | Should -Be "System.String"
         $Row.PasswordLastSet | Should -BeOfType [DateTime]
         $Row."Days Since Password Last Set" | Should -Be 40
         $Row."Password Expiration Date" | Should -BeOfType [DateTime]
+    }
+    It "passes number-like ordinary text to Export-Excel as a string, so it is written as a number as before" {
+        $global:OZOTestState.Users[0].Office = "12345"
+        $Run = Invoke-OZOScript
+        $Run.Crash | Should -BeNullOrEmpty
+        $Index = [Array]::IndexOf(@($Run.Rows | ForEach-Object { $_.SamAccountName }), "mmartinez")
+        $Run.InputTypes[$Index].Office | Should -Be "System.String"
+        $Run.Rows[$Index].Office | Should -BeOfType [Double]
+        $Run.Rows[$Index].Office | Should -Be 12345
+    }
+    It "keeps a negative day count a number when PasswordLastSet is in the future" {
+        $global:OZOTestState.Users = @((New-OZOTestUser -SamAccountName "skew" -GivenName "Clock" -Surname "Skew" -PwdDaysAgo -3))
+        $Run = Invoke-OZOScript
+        $Run.Crash | Should -BeNullOrEmpty
+        $Run.Rows.Count | Should -Be 1
+        # The fake sets PasswordLastSet 3 days less 1 hour ahead, which is -2 whole days
+        $Run.InputTypes[0]."Days Since Password Last Set" | Should -Be "System.Int32"
+        $Run.Rows[0]."Days Since Password Last Set" | Should -BeOfType [Int]
+        $Run.Rows[0]."Days Since Password Last Set" | Should -Be -2
     }
 }
 

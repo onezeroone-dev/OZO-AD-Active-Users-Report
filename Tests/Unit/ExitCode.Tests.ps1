@@ -67,6 +67,18 @@ Describe "Exit codes with -File" {
         $Run.Reports.Count | Should -Be 0
         @($Run.Calls) | Should -Contain "Get-ADDomain|"
     }
+    It "exits with 1, leaves the file alone and doesn't call Export-Excel when a file already exists at the report path" {
+        $Out = New-OZOTestFolder
+        $Planted = Join-Path -Path $Out -ChildPath "20261213120000-CONTOSO-OZO-AD-Active-Users-Report.xlsx"
+        [System.IO.File]::WriteAllText($Planted, "planted")
+        $Run = Invoke-OZOChild -OutDir $Out
+        $Run.ExitCode | Should -Be 1
+        [System.IO.File]::ReadAllText($Planted) | Should -BeExactly "planted"
+        @($Run.Calls | Where-Object { $_ -like "Export-Excel|*" }).Count | Should -Be 0
+        # Canary: the fakes answered, so the real commands didn't
+        @($Run.Calls) | Should -Contain "Get-ADDomain|"
+        @($Run.Calls) | Should -Contain "Get-OZOADUsers|"
+    }
     It "exits with 1, and writes the error, when an unexpected exception stops the script" {
         $Run = Invoke-OZOChild -State @{ LoggerBroken = $true }
         $Run.ExitCode | Should -Be 1
