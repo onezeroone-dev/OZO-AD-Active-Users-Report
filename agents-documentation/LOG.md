@@ -2,6 +2,12 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-16 AD lab run, consolidation Phase 3 (Linny)
+
+- Script 1.1.1 at `d3da078`, run on the AD lab **DC** (Windows Server 2025, WinPS 5.1.26100.1591; the client was busy) with ImportExcel 7.8.10, OZOAD 1.1.1, OZOLogger 1.2.1 and the dev OZO 1.10.0 (`4a3d60d`) and OZOStrings 1.5.0 (`2159252`) installed for all users. Test users in a temporary OU, deleted afterwards. **All checks pass.**
+- Guard (`ConvertTo-OZOExcelLiteral`), read back with `[OfficeOpenXml.ExcelPackage]`: Surname `=1+1`/`@At`, GivenName `+SUM(1,2)`/`-Minus`, Title `-2+3`/`https://example.invalid/title`, Office `@SUM(A1)`/`+44 20 7946 0000`, Department `https://example.invalid/x`/`-5` are String cells with the literal text, empty `.Formula`, no `.Hyperlink`. Ordinary values unchanged: the 22 lab users' text, DateTime and Double cells as before.
+- Exit codes (`-File`): success 0; `-WhatIf` 0, no file; missing OutDir 1; existing report path 1 (41 canary files untouched). Log: `Process starting`, `Export Complete. Please see ...`, `Process complete`; errors logged on the failures.
+
 ## 2026-12-16 Version-aware 5.1 skip for the exit-code tests (tests only)
 
 - Agents: Pshelly (briefed by the consultant).
