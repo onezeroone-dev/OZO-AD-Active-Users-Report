@@ -30,7 +30,7 @@ $script:OZOTestModules = [Ordered]@{
     OZOLogger       = @("New-OZOLogger")
     OZOStrings      = @("ConvertTo-OZOExcelLiteral")
 }
-# The commands that the fake modules take, unchanged, from the development copies of the real modules, because they only compute and reach no system: module name, then the repository folder and the commands
+# List the commands that the fake modules take, unchanged, from the development copies of the real modules, because they only compute and reach no system: module name, then the repository folder and the commands
 $script:OZODevCommands = [Ordered]@{
     OZO        = @{ Repository = "OZO-PowerShell-Module"; Commands = @("Get-OZOPropertyValue", "Test-OZOProcessScript") }
     OZOStrings = @{ Repository = "OZOStrings-PowerShell-Module"; Commands = @("ConvertTo-OZOExcelLiteral") }
@@ -40,7 +40,7 @@ $script:OZORepoScript = [System.IO.Path]::GetFullPath((Join-Path -Path $PSScript
 $script:ScriptPath = $script:OZORepoScript
 If ([String]::IsNullOrEmpty($env:OZO_SCRIPT_UNDER_TEST) -eq $false) { $script:ScriptPath = [System.IO.Path]::GetFullPath($env:OZO_SCRIPT_UNDER_TEST) }
 
-# Get-OZODevModulePath function; returns the manifest of a module's development copy: in the folder named by the environment variable OZO_DEV_MODULE_ROOT, or else beside this repository (the Orchestrator layout); throws unless it exists and is at least the version that the script's #Requires statement names, so the tests never fall back to a copy installed from the PowerShell Gallery
+# Get-OZODevModulePath function; returns the manifest of a module's development copy, from the folder named by the environment variable OZO_DEV_MODULE_ROOT or else from beside this repository (the Orchestrator layout); throws unless it exists and is at least the version that the script's #Requires statement names, so the tests never fall back to a copy installed from the PowerShell Gallery
 Function Get-OZODevModulePath ([String]$Name) {
     $Root = $env:OZO_DEV_MODULE_ROOT
     If ([String]::IsNullOrEmpty($Root)) { $Root = [System.IO.Path]::GetFullPath((Join-Path -Path $PSScriptRoot -ChildPath "..\..\..")) }
@@ -73,6 +73,7 @@ Function Initialize-OZOTest {
         $Folder = Join-Path -Path $script:ModuleRoot -ChildPath $Name
         $null = New-Item -ItemType Directory -Path $Folder -Force
         Copy-Item -LiteralPath (Join-Path -Path $PSScriptRoot -ChildPath "OZOTestFakes.psm1") -Destination (Join-Path -Path $Folder -ChildPath ($Name + ".psm1"))
+        # Determine if the fake takes commands from the module's development copy; append them
         If ($script:OZODevCommands.Contains($Name)) { [System.IO.File]::AppendAllText((Join-Path -Path $Folder -ChildPath ($Name + ".psm1")), ("`r`n# Taken unchanged from the development copy of " + $Name + "`r`n" + (Get-OZODevCommandText -Name $Name) + "`r`n")) }
         New-ModuleManifest -Path (Join-Path -Path $Folder -ChildPath ($Name + ".psd1")) -RootModule ($Name + ".psm1") -ModuleVersion "99.0.0" -FunctionsToExport $script:OZOTestModules[$Name] -CmdletsToExport @() -AliasesToExport @() -VariablesToExport @() -CompatiblePSEditions Desktop, Core
     }
@@ -199,9 +200,7 @@ Function Invoke-OZOScript ([Hashtable]$Arguments = @{}, [Switch]$NoOutDir) {
     }
 }
 
-# Invoke-OZOChild function; runs a copy of the script with -File in a new process of the same PowerShell, with the fake modules first on PSModulePath, and returns what happened
-# With ModulePath, the child process gets that PSModulePath instead of this session's, for example to load other versions of the modules
-# With Wrapper, the child process runs a calling script with another name instead, which runs the copy with the call operator, writes LASTEXITCODE=<code> and ends without exit
+# Invoke-OZOChild function; runs a copy of the script with -File in a new process of the same PowerShell, with the fake modules first on PSModulePath, and returns what happened; with ModulePath, the child gets that PSModulePath instead, for example to load other versions of the modules; with Wrapper, the child runs a calling script with another name, which runs the copy with the call operator, writes LASTEXITCODE=<code> and ends without exit
 Function Invoke-OZOChild ([String[]]$Arguments = @(), [Hashtable]$State = @{}, [Switch]$NoOutDir, [String]$OutDir = $null, [String]$ModulePath = $null, [Switch]$Wrapper) {
     Assert-OZOTestSafe
     $Folder = New-OZOTestFolder

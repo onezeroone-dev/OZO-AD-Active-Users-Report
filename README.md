@@ -89,7 +89,7 @@ These are the process exit codes when you start the script with `powershell.exe 
 
 ## Notes
 - An empty Days Since Password Last Set cell means the password has never been set or must be changed at next logon. An empty Password Expiration Date cell means the password never expires or must be changed at next logon.
-- Text cells that start with `=`, `+`, `-` or `@`, such as an Office value a user set on their own account, are written as plain text, so they show exactly as typed instead of running as a formula (a value such as `-5` stays text, not a number). Text that looks like a web address isn't turned into a link, with ImportExcel 7.8.5 or later.
+- Text cells that start with `=`, `+`, `-`, `@`, a tab or a carriage return, such as an Office value a user set on their own account, are written as plain text, so they show exactly as typed instead of running as a formula or becoming a number (a value such as `-5` stays text). Text that looks like a web address isn't turned into a link, with ImportExcel 7.8.5 or later.
 - The script never writes over an existing file. If something already exists at the report path, it logs an error and exits with `1`.
 - If the output folder's name contains `[` or `]`, the report is written normally and Excel opens it, but ImportExcel 7.8.10 can't read it back: `Import-Excel` and `Open-ExcelPackage` treat the path as a wildcard pattern and report that the file can't be found.
 
