@@ -113,20 +113,20 @@ Describe "The module path that the child processes get" {
 }
 
 Describe "Exit codes with -File, for the modules in #Requires" {
-    BeforeAll {
-        # A released OZO or OZOStrings in PowerShell's own module folders would answer #Requires instead of the copies these tests choose
-        $script:Installed = @((Get-OZOTestModulePath -Folder @()) -split ";" | Where-Object { (Test-Path -LiteralPath (Join-Path -Path $_ -ChildPath "OZO")) -or (Test-Path -LiteralPath (Join-Path -Path $_ -ChildPath "OZOStrings")) })
-    }
     BeforeEach {
         Reset-OZOTestState
-        If ($script:Installed.Count -gt 0) { Set-ItResult -Skipped -Because ("OZO or OZOStrings is installed in " + ($script:Installed -join ", ") + ", which the child process can't leave out") }
     }
     It "exits with 1, without running, when <Label>" -ForEach @(
         @{ Label = "OZO is 1.9.1, older than 1.10.0"; Without = @(); Version = @{ OZO = "1.9.1" }; Name = "OZO" }
         @{ Label = "OZOStrings is 1.4.0, older than 1.5.0"; Without = @(); Version = @{ OZOStrings = "1.4.0" }; Name = "OZOStrings" }
         @{ Label = "OZOStrings isn't installed"; Without = @("OZOStrings"); Version = @{}; Name = "OZOStrings" }
     ) {
-        $Run = Invoke-OZOChild -ModulePath (Get-OZOTestModulePath -Folder (New-OZOTestModuleRoot -Without $Without -Version $Version))
+        $Root = New-OZOTestModuleRoot -Without $Without -Version $Version
+        $ModulePath = Get-OZOTestModulePath -Folder $Root
+        # A copy that meets the minimum in any folder the child searches (Windows PowerShell 5.1 adds Program Files) would answer #Requires instead; older copies can't, so they don't stop the test
+        $Qualifying = @(Get-OZOQualifyingModule -ModulePath $ModulePath -Except $Root)
+        If ($Qualifying.Count -gt 0) { Set-ItResult -Skipped -Because ("a copy that meets the minimum is installed where the child process looks: " + ($Qualifying -join ", ")) }
+        $Run = Invoke-OZOChild -ModulePath $ModulePath
         $Run.ExitCode | Should -Be 1
         $Run.Reports.Count | Should -Be 0
         # No fake was called, because PowerShell refused to start the script
@@ -140,7 +140,10 @@ Describe "Exit codes with -File, for the modules in #Requires" {
     ) {
         $Fakes = New-OZOTestModuleRoot -Without "OZO", "OZOStrings"
         $Real = @("OZO", "OZOStrings" | ForEach-Object { Split-Path -Path (Split-Path -Path (Get-OZODevModulePath -Name $_) -Parent) -Parent })
-        $Run = Invoke-OZOChild -State $State -ModulePath (Get-OZOTestModulePath -Folder (@($Fakes) + $Real))
+        $ModulePath = Get-OZOTestModulePath -Folder (@($Fakes) + $Real)
+        $Qualifying = @(Get-OZOQualifyingModule -ModulePath $ModulePath -Except (@($Fakes) + $Real))
+        If ($Qualifying.Count -gt 0) { Set-ItResult -Skipped -Because ("a copy that meets the minimum is installed where the child process looks: " + ($Qualifying -join ", ")) }
+        $Run = Invoke-OZOChild -State $State -ModulePath $ModulePath
         $Run.ExitCode | Should -Be $Code
         $Run.Reports.Count | Should -Be $Reports
         # Canary: the fakes of the other modules answered, so the real domain wasn't asked

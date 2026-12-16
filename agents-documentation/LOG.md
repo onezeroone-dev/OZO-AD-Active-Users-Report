@@ -2,6 +2,12 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-16 Version-aware 5.1 skip for the exit-code tests (tests only)
+
+- Agents: Pshelly (briefed by the consultant).
+- The `-File` exit-code tests now skip only for an installed OZO or OZOStrings that meets the `#Requires` minimum, using `Get-OZORequiredVersion`, `Get-OZOChildModulePath` and `Get-OZOQualifyingModule` as in OZO-AD-Manage-Directory-Objects (it throws if no minimum is read). Older installed copies no longer skip them, so they run on 5.1 here.
+- Tests: 94 passed with ImportExcel 7.8.10, 85 passed and 9 skipped without, on 7.6.11 and 5.1. PSScriptAnalyzer clean.
+
 ## 2026-12-16 Function consolidation, Phase 2 (1.1.1)
 
 - Agents: Pshelly (briefed by the consultant)

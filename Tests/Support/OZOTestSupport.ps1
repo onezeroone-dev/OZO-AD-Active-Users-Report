@@ -168,6 +168,41 @@ Function Get-OZOTestModulePath ([String[]]$Folder) {
     return ($Path -join ";")
 }
 
+# Get-OZORequiredVersion function; returns the minimum version of a module that the repository's script names in its #Requires statement, or $null if it names none
+Function Get-OZORequiredVersion ([Parameter(Mandatory = $true)][String]$Name) {
+    $Required = @([System.Management.Automation.Language.Parser]::ParseFile($script:OZORepoScript, [ref]$null, [ref]$null).ScriptRequirements.RequiredModules | Where-Object { $_.Name -eq $Name })
+    If ($Required.Count -eq 1) { return $Required[0].Version }
+    return $null
+}
+
+# Get-OZOChildModulePath function; returns the folders that a child given this PSModulePath really searches, because Windows PowerShell 5.1 adds its Program Files folder and PowerShell 7 its own folders
+Function Get-OZOChildModulePath ([Parameter(Mandatory = $true)][String]$ModulePath) {
+    $Old = $env:PSModulePath
+    Try {
+        $env:PSModulePath = $ModulePath
+        $Text = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command '$env:PSModulePath'
+    } Finally {
+        $env:PSModulePath = $Old
+    }
+    return @(([String]$Text).Trim() -split ";" | Where-Object { [String]::IsNullOrWhiteSpace($_) -eq $false })
+}
+
+# Get-OZOQualifyingModule function; returns each copy of OZO or OZOStrings, at least the version that the script requires, in the folders that a child given this PSModulePath searches, leaving out the folders in Except; such a copy would answer #Requires in place of the copies a test chooses
+Function Get-OZOQualifyingModule ([Parameter(Mandatory = $true)][String]$ModulePath, [String[]]$Except = @()) {
+    ForEach ($Folder in (Get-OZOChildModulePath -ModulePath $ModulePath)) {
+        If ($Except -contains $Folder) { Continue }
+        ForEach ($Name in @("OZO", "OZOStrings")) {
+            $Minimum = Get-OZORequiredVersion -Name $Name
+            # Determine if a minimum version was read from #Requires; without one, a version compared with $null is always greater, so every copy would wrongly qualify
+            If ($null -eq $Minimum) { throw ("The script's #Requires statement gives no minimum version for " + $Name + ", so the check for qualifying copies can't run.") }
+            ForEach ($Manifest in @(Get-ChildItem -LiteralPath (Join-Path -Path $Folder -ChildPath $Name) -Filter ($Name + ".psd1") -Recurse -Depth 1 -ErrorAction SilentlyContinue)) {
+                $Version = [Version](Import-PowerShellDataFile -LiteralPath $Manifest.FullName).ModuleVersion
+                If ($Version -ge $Minimum) { $Manifest.FullName + " (" + $Version + ")" }
+            }
+        }
+    }
+}
+
 # Invoke-OZOScript function; runs the script in this session and returns what happened. With -NoOutDir, the script gets no OutDir and uses the current location
 Function Invoke-OZOScript ([Hashtable]$Arguments = @{}, [Switch]$NoOutDir) {
     Assert-OZOTestSafe
