@@ -79,12 +79,36 @@ Describe "Exit codes with -File" {
         @($Run.Calls) | Should -Contain "Get-ADDomain|"
         @($Run.Calls) | Should -Contain "Get-OZOADUsers|"
     }
+    It "leaves the exit code to a calling script with another name, run with -File, that runs it with the call operator when it fails" {
+        # The SetShouldExit guard is only for the process's own -File target; the calling script ends without exit, so its process exits with 0 unless the script under test set the code
+        $Run = Invoke-OZOChild -Wrapper -State @{ Failures = @{ "Get-ADDomain" = "Unable to find a default server with Active Directory Web Services running." } }
+        $Run.Text | Should -Match "LASTEXITCODE=1\b"
+        $Run.ExitCode | Should -Be 0
+        $Run.Reports.Count | Should -Be 0
+        # Canary: the fakes answered, so the real domain wasn't asked
+        @($Run.Calls) | Should -Contain "Get-ADDomain|"
+    }
     It "exits with 1, and writes the error, when an unexpected exception stops the script" {
         $Run = Invoke-OZOChild -State @{ LoggerBroken = $true }
         $Run.ExitCode | Should -Be 1
         $Run.Text | Should -Match "broken logger|Guid"
         # Canary: the fake logger answered (the broken logger stops the script before any other command)
         @($Run.Calls) | Should -Contain "New-OZOLogger|"
+    }
+}
+
+Describe "The module path that the child processes get" {
+    It "lists every folder that a child process of this PowerShell searches, so the check for installed modules below sees them all" {
+        $Expected = @((Get-OZOTestModulePath -Folder @()) -split ";")
+        $OldPath = $env:PSModulePath
+        Try {
+            $env:PSModulePath = ($Expected -join ";")
+            $Child = @(& (Get-Process -Id $PID).Path -NoProfile -NonInteractive -Command '$env:PSModulePath') -join ";"
+        } Finally {
+            $env:PSModulePath = $OldPath
+        }
+        @($Child -split ";" | Where-Object { $_ -ne "" }).Count | Should -BeGreaterThan 0
+        @($Child -split ";" | Where-Object { $_ -ne "" -and $Expected -notcontains $_.TrimEnd("\") }) | Should -BeNullOrEmpty
     }
 }
 

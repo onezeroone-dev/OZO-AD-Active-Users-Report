@@ -154,12 +154,14 @@ Function New-OZOTestModuleRoot ([String[]]$Without = @(), [Hashtable]$Version = 
     return $Root
 }
 
-# Get-OZOTestModulePath function; returns a PSModulePath of the given folders followed only by PowerShell's own module folders, so no module installed elsewhere, such as a released OZO, can answer the script's #Requires statement; PowerShell 7 puts its user and Program Files folders first unless they are listed
+# Get-OZOTestModulePath function; returns a PSModulePath of the given folders followed only by PowerShell's own module folders, so no module installed elsewhere, such as a released OZO, can answer the script's #Requires statement; PowerShell 7 puts its user and Program Files folders first, and Windows PowerShell 5.1 its Program Files folder, unless they are listed, so they are listed here for the tests that check them for installed modules
 Function Get-OZOTestModulePath ([String[]]$Folder) {
     $Path = @($Folder)
     If ($PSVersionTable.PSEdition -eq "Core") {
         $Path += (Join-Path -Path ([Environment]::GetFolderPath("MyDocuments")) -ChildPath "PowerShell\Modules")
         $Path += (Join-Path -Path $env:ProgramFiles -ChildPath "PowerShell\Modules")
+    } Else {
+        $Path += (Join-Path -Path $env:ProgramFiles -ChildPath "WindowsPowerShell\Modules")
     }
     $Path += (Join-Path -Path $PSHOME -ChildPath "Modules")
     return ($Path -join ";")
@@ -199,7 +201,8 @@ Function Invoke-OZOScript ([Hashtable]$Arguments = @{}, [Switch]$NoOutDir) {
 
 # Invoke-OZOChild function; runs a copy of the script with -File in a new process of the same PowerShell, with the fake modules first on PSModulePath, and returns what happened
 # With ModulePath, the child process gets that PSModulePath instead of this session's, for example to load other versions of the modules
-Function Invoke-OZOChild ([String[]]$Arguments = @(), [Hashtable]$State = @{}, [Switch]$NoOutDir, [String]$OutDir = $null, [String]$ModulePath = $null) {
+# With Wrapper, the child process runs a calling script with another name instead, which runs the copy with the call operator, writes LASTEXITCODE=<code> and ends without exit
+Function Invoke-OZOChild ([String[]]$Arguments = @(), [Hashtable]$State = @{}, [Switch]$NoOutDir, [String]$OutDir = $null, [String]$ModulePath = $null, [Switch]$Wrapper) {
     Assert-OZOTestSafe
     $Folder = New-OZOTestFolder
     $Copy = Join-Path -Path $Folder -ChildPath "ozo-ad-active-users-report.ps1"
@@ -211,9 +214,17 @@ Function Invoke-OZOChild ([String[]]$Arguments = @(), [Hashtable]$State = @{}, [
     $Out = Join-Path -Path $Folder -ChildPath "out"
     $null = New-Item -ItemType Directory -Path $Out
     If ([String]::IsNullOrEmpty($OutDir) -eq $false) { $Out = $OutDir }
-    $Launch = @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", $Copy)
-    If ($NoOutDir -eq $false) { $Launch += @("-OutDir", $Out) }
-    $Launch += $Arguments
+    $ScriptArguments = @()
+    If ($NoOutDir -eq $false) { $ScriptArguments += @("-OutDir", $Out) }
+    $ScriptArguments += $Arguments
+    $Launch = @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", $Copy) + $ScriptArguments
+    If ($Wrapper -eq $true) {
+        # Write the calling script; parameter names stay bare, because a quoted -OutDir would bind as a value
+        $Caller = Join-Path -Path $Folder -ChildPath "ozo-test-caller.ps1"
+        $Call = @($ScriptArguments | ForEach-Object { If ($_ -match '^-[A-Za-z]+$') { $_ } Else { "'" + ($_ -replace "'", "''") + "'" } }) -join " "
+        [System.IO.File]::WriteAllText($Caller, ("& '" + ($Copy -replace "'", "''") + "' " + $Call + "`r`n" + 'Write-Output ("LASTEXITCODE=" + $LASTEXITCODE)' + "`r`n"))
+        $Launch = @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", $Caller)
+    }
     $OldState = $env:OZO_TEST_STATE
     $OldPath = $env:PSModulePath
     $env:OZO_TEST_STATE = $StateFile
