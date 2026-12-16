@@ -147,6 +147,8 @@ Function New-OZOTestFolder {
 # New-OZOTestModuleRoot function; copies the fake modules to a new folder under the TestDrive, leaving out the modules named in Without and giving each module named in Version (a hashtable of name and version) that version, and returns the folder
 Function New-OZOTestModuleRoot ([String[]]$Without = @(), [Hashtable]$Version = @{}) {
     $Root = Join-Path -Path (New-OZOTestFolder) -ChildPath "Modules"
+    # Create the folder first, so it exists even when every module is left out
+    $null = New-Item -ItemType Directory -Path $Root
     ForEach ($Name in $script:OZOTestModules.Keys) {
         If ($Without -contains $Name) { Continue }
         Copy-Item -LiteralPath (Join-Path -Path $script:ModuleRoot -ChildPath $Name) -Destination (Join-Path -Path $Root -ChildPath $Name) -Recurse -Force
