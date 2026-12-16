@@ -1,8 +1,8 @@
 #Requires -Version 5.1
-#Requires -Modules ActiveDirectory,ImportExcel,@{ModuleName="OZO";ModuleVersion="1.6.0"},OZOAD,OZOLogger
+#Requires -Modules ActiveDirectory,ImportExcel,@{ModuleName="OZO";ModuleVersion="1.10.0"},OZOAD,OZOLogger,@{ModuleName="OZOStrings";ModuleVersion="1.5.0"}
 
 <#PSScriptInfo
-    .VERSION 1.1.0
+    .VERSION 1.1.1
     .GUID 212d85f0-e58c-4578-8fce-5cd4c33f1c75
     .AUTHOR Andy Lievertz <alievertz@onezeroone.dev>
     .COMPANYNAME One Zero One
@@ -49,7 +49,7 @@
     .NOTES
     An empty Days Since Password Last Set cell means the password has never been set or must be changed at next logon. An empty Password Expiration Date cell means the password never expires or must be changed at next logon.
 
-    Requires Windows PowerShell 5.1 or PowerShell 7, and the ActiveDirectory, ImportExcel, OZO (1.6.0 or later), OZOAD and OZOLogger modules. Messages are written through OZOLogger to the Windows Event Log, and in an interactive session also to the console. Writing to the event log doesn't support -WhatIf, so messages are logged even with -WhatIf.
+    Requires Windows PowerShell 5.1 or PowerShell 7, and the ActiveDirectory, ImportExcel, OZO (1.10.0 or later), OZOAD, OZOLogger and OZOStrings (1.5.0 or later) modules. Messages are written through OZOLogger to the Windows Event Log, and in an interactive session also to the console. Writing to the event log doesn't support -WhatIf, so messages are logged even with -WhatIf.
 
     The workbook holds personal data about every enabled user: names, account names, job titles, offices, departments and password dates. Write it to a folder that only the people who need it can read.
 
@@ -184,18 +184,6 @@ Class OZOADActiveUsers {
             return $false
         }
     }
-    # METHODS: Get property value method; returns the value of a property, or null when the object doesn't have it
-    Hidden static [Object] GetPropertyValue([PSObject]$InputObject,[String]$Name) {
-        # Get the property
-        $Property = $InputObject.PSObject.Properties[$Name]
-        # Determine if the property is missing
-        If ($null -eq $Property) {
-            # Property is missing; return null
-            return $null
-        }
-        # Return the value
-        return $Property.Value
-    }
     # METHODS: Get days since method; returns the whole days from LastSet (PasswordLastSet) to Today, or null when the password has never been set
     Hidden static [Object] GetDaysSince([Object]$LastSet,[DateTime]$Today) {
         # Determine if LastSet is not a date
@@ -228,16 +216,6 @@ Class OZOADActiveUsers {
             # Not a valid date; return null for an empty cell
             return $null
         }
-    }
-    # METHODS: Get literal text method; returns text that starts with = + - or @ wrapped in a StringBuilder, so that Export-Excel writes it as a plain text cell instead of a formula (CWE-1236), and returns any other value unchanged; Export-Excel turns a string starting with = into a formula and number-like strings into numbers, but writes any other object as the text of its ToString(), so the visible text stays the same (an apostrophe in front would show in an .xlsx cell)
-    Hidden static [Object] GetLiteralText([Object]$Value) {
-        # Determine if the value is text that starts with a character that a spreadsheet reads as the start of a formula
-        If ($Value -is [String] -and $Value -match '^[=+\-@]') {
-            # Value starts a formula; return it wrapped, keeping the original text visible
-            return [System.Text.StringBuilder]::new($Value)
-        }
-        # Return the value unchanged
-        return $Value
     }
     # METHODS: Test path in use method; returns true when a file, folder or link (even a broken one) already exists at Path, or when that can't be checked
     Hidden static [Boolean] TestPathInUse([String]$Path) {
@@ -273,16 +251,16 @@ Class OZOADActiveUsers {
                     GivenName,
                     SamAccountName,
                     PasswordLastSet,
-                    @{Name = "Days Since Password Last Set"; Expression = {[OZOADActiveUsers]::GetDaysSince([OZOADActiveUsers]::GetPropertyValue($_,"PasswordLastSet"),$this.todayDate)}},
-                    @{Name = "Password Expiration Date"; Expression = {[OZOADActiveUsers]::GetExpirationDate([OZOADActiveUsers]::GetPropertyValue($_,"msDS-UserPasswordExpiryTimeComputed"))}},
+                    @{Name = "Days Since Password Last Set"; Expression = {[OZOADActiveUsers]::GetDaysSince((Get-OZOPropertyValue -InputObject $_ -Name "PasswordLastSet"),$this.todayDate)}},
+                    @{Name = "Password Expiration Date"; Expression = {[OZOADActiveUsers]::GetExpirationDate((Get-OZOPropertyValue -InputObject $_ -Name "msDS-UserPasswordExpiryTimeComputed"))}},
                     Title,
                     Office,
                     Department)
-                    # Iterate over the rows; keep text that a user can set, such as Office, from becoming a formula
+                    # Iterate over the rows; keep text that a user can set, such as Office, from becoming a formula (CWE-1236)
                     ForEach ($Row in $Rows) {
-                        # Iterate over the cells in the row; wrap text that would start a formula
+                        # Iterate over the cells in the row; ConvertTo-OZOExcelLiteral wraps text that would start a formula in a StringBuilder, which Export-Excel writes as plain text with the same visible text, and returns any other value unchanged
                         ForEach ($Property in $Row.PSObject.Properties) {
-                            $Property.Value = [OZOADActiveUsers]::GetLiteralText($Property.Value)
+                            $Property.Value = (ConvertTo-OZOExcelLiteral -Value $Property.Value)
                         }
                     }
                     # Set the Export-Excel parameters; determine if this version of ImportExcel can be told not to turn text that looks like a web address into a link (ImportExcel 7.8.5 and later)
@@ -321,10 +299,8 @@ Try {
 }
 # Determine if the process failed
 If ($null -eq $ozoADActiveUsers -Or $ozoADActiveUsers.Validates -eq $false) {
-    # Process failed; get the first script named on the command line, which is the script that this PowerShell process was started to run, if any
-    [String] $startedScript = ([Environment]::GetCommandLineArgs() | Where-Object { $_ -Like "*.ps1" } | Select-Object -First 1)
-    # Determine if it is this script and the process was not started with -NoExit
-    If ($startedScript -Match ('(^|[\\/])' + [Regex]::Escape((Split-Path -Path $PSCommandPath -Leaf)) + '$') -And @([Environment]::GetCommandLineArgs() | Where-Object { $_ -Match '^[-/]+noe' }).Count -eq 0) {
+    # Process failed; determine if this PowerShell process was started to run this script with -File, and not with -NoExit
+    If ((Test-OZOProcessScript -ScriptPath $PSCommandPath) -eq $true) {
         # Process was started to run this script; set its exit code, because loading ImportExcel through #Requires makes PowerShell ignore the code given to exit
         $Host.SetShouldExit(1)
     }

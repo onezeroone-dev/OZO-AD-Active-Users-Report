@@ -2,6 +2,12 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-16 Function consolidation, Phase 2 (1.1.1)
+
+- Agents: Pshelly (briefed by the consultant)
+- Replaced `GetPropertyValue`, `GetLiteralText` and the inline `-File` test with OZO 1.10.0 `Get-OZOPropertyValue`, `Test-OZOProcessScript` and OZOStrings 1.5.0 `ConvertTo-OZOExcelLiteral`; `#Requires` OZO 1.10.0 and OZOStrings 1.5.0 (new). Cells starting with tab or CR are now wrapped too (CHANGELOG).
+- Tests: dev-module functions copied into the fakes; `#Requires` version tests; real-module run; PaulBlart's real ImportExcel test. 83 passed, 7 skipped on 7.6.11 and 5.1; 90 passed with ImportExcel 7.8.10. PSScriptAnalyzer clean.
+
 ## 2026-12-13 Gallery publish verified
 
 - Agents: consultant

@@ -1,9 +1,10 @@
-# Fake ActiveDirectory, ImportExcel, OZO, OZOAD, OZOFiles and OZOLogger commands for the unit tests. OZOTestSupport.ps1
-# writes one fake module for each, all with a copy of this file as the root module; each exports only its own commands.
+# Fake ActiveDirectory, ImportExcel, OZO, OZOAD, OZOFiles, OZOLogger and OZOStrings commands for the unit tests. OZOTestSupport.ps1
+# writes one fake module for each, all with a copy of this file as the root module; each exports only its own commands. To the OZO and
+# OZOStrings copies it appends the functions that the script takes from those modules, unchanged from their development copies.
 # The commands work on $global:OZOTestState, an in-memory domain. In a child process, they load it from the JSON file
 # named by the environment variable OZO_TEST_STATE. OZOFiles is faked only so that version 1.0.0 of the script, which
 # calls Test-OZOPath, can run against the same tests; version 1.1.0 doesn't use it.
-[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '', Justification = 'Six fake modules share one fake domain with the tests; it is removed in AfterAll.')]
+[Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '', Justification = 'Seven fake modules share one fake domain with the tests; it is removed in AfterAll.')]
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSShouldProcess', '', Justification = 'The fakes accept -WhatIf and -Confirm as the real commands do, and change nothing real.')]
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '', Justification = 'The fakes declare the real parameters so that a misspelt one fails to bind.')]
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Test fakes; they change nothing real.')]
