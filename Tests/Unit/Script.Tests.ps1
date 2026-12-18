@@ -206,6 +206,18 @@ Describe "Report" {
         $Run.Rows[0].SamAccountName | Should -BeExactly "mallory"
         @($Run.Rows[0].PSObject.Properties.Name) | Should -Be $script:Columns
     }
+    It "[1.1.1] also wraps text starting with a <Label>, which ConvertTo-OZOExcelLiteral guards, so number-like text stays text" -ForEach @(
+        @{ Label = "tab"; Text = "`t5" }
+        @{ Label = "carriage return"; Text = "`r5" }
+    ) {
+        $global:OZOTestState.Users[0].Office = $Text
+        $Run = Invoke-OZOScript
+        $Run.Crash | Should -BeNullOrEmpty
+        $Index = [Array]::IndexOf(@($Run.Rows | ForEach-Object { $_.SamAccountName }), "mmartinez")
+        $Run.InputTypes[$Index].Office | Should -Be "System.Text.StringBuilder"
+        $Run.Rows[$Index].Office | Should -BeOfType [String]
+        $Run.Rows[$Index].Office | Should -BeExactly $Text
+    }
     It "has fake Export-Excel write cells as ImportExcel 7.8.10 does, so the tests above can fail" {
         $null = [PSCustomObject]@{ A = "=1+1"; B = "-5"; C = "https://example.invalid/"; D = [System.Text.StringBuilder]::new("=1+1"); E = "Denver" } | Export-Excel -Path (Join-Path -Path (New-OZOTestFolder) -ChildPath "fake.xlsx")
         $Cells = $global:OZOTestState.Rows[0]

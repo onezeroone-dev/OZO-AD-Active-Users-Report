@@ -22,16 +22,31 @@ Describe "Script file" {
         $script:Text | Should -Not -Match '[^\x20-\x7E\r\n]'
         $script:Text | Should -Not -Match '(?<!\r)\n|\r(?!\n)'
     }
-    It "has valid PowerShell Gallery metadata, keeps its GUID and is version 1.1.0" {
+    It "has valid PowerShell Gallery metadata, keeps its GUID and is version 1.1.1" {
         Import-Module -Name PowerShellGet -ErrorAction Stop
         $Info = Test-ScriptFileInfo -LiteralPath $script:ScriptPath -ErrorAction Stop
-        [String]$Info.Version | Should -Be "1.1.0"
+        [String]$Info.Version | Should -Be "1.1.1"
         [String]$Info.Guid | Should -Be "212d85f0-e58c-4578-8fce-5cd4c33f1c75"
     }
-    It "requires PowerShell 5.1 and the modules it uses, including OZOLogger for New-OZOLogger" {
+    It "requires PowerShell 5.1 and the modules it uses, with OZO 1.10.0 and OZOStrings 1.5.0 for the functions it takes from them" {
         $script:Ast.ScriptRequirements.RequiredPSVersion | Should -Be ([Version]"5.1")
         $Modules = @($script:Ast.ScriptRequirements.RequiredModules | ForEach-Object { ($_.Name + " " + $_.Version).Trim() })
-        $Modules -join "," | Should -Be "ActiveDirectory,ImportExcel,OZO 1.6.0,OZOAD,OZOLogger"
+        $Modules -join "," | Should -Be "ActiveDirectory,ImportExcel,OZO 1.10.0,OZOAD,OZOLogger,OZOStrings 1.5.0"
+    }
+    It "names the minimum module versions in its help" {
+        $script:Help.Notes | Should -Match "OZO \(1\.10\.0 or later\)"
+        $script:Help.Notes | Should -Match "OZOStrings \(1\.5\.0 or later\)"
+    }
+    It "uses the modules' functions instead of its own copies of them" {
+        $Members = @($script:Ast.FindAll({ Param ($Node) $Node -is [System.Management.Automation.Language.FunctionMemberAst] }, $true) | ForEach-Object { $_.Name })
+        $Members | Should -Not -Contain "GetLiteralText"
+        $Members | Should -Not -Contain "GetPropertyValue"
+        $script:Text | Should -Not -Match "GetCommandLineArgs"
+        @($script:CommandAsts | Where-Object { $_.GetCommandName() -eq "Test-OZOProcessScript" } | ForEach-Object { $_.Extent.Text }) | Should -Be @('Test-OZOProcessScript -ScriptPath $PSCommandPath')
+        @($script:CommandAsts | Where-Object { $_.GetCommandName() -eq "ConvertTo-OZOExcelLiteral" }).Count | Should -Be 1
+        @($script:CommandAsts | Where-Object { $_.GetCommandName() -eq "Get-OZOPropertyValue" }).Count | Should -Be 2
+        # The script still sets the exit code itself, which a module function must not do
+        $script:Text | Should -Match '\$Host\.SetShouldExit\(1\)'
     }
     It "lists only the modules that aren't on the PowerShell Gallery as external, or Install-Script wouldn't install the others" {
         $script:Text | Should -Match '(?m)^    \.EXTERNALMODULEDEPENDENCIES ActiveDirectory\r?$'
@@ -77,8 +92,8 @@ Describe "Help" {
 
 Describe "Commands" {
     It "calls no command that is neither a fake in the tests nor an allowed built-in" {
-        $Fakes = @("Get-ADDomain", "Export-Excel", "Get-OZO8601Date", "Get-OZOADUsers", "New-OZOLogger")
-        $BuiltIns = @("ForEach-Object", "Get-Command", "Get-Date", "Get-Location", "Join-Path", "New-TimeSpan", "Select-Object", "Set-StrictMode", "Split-Path", "Where-Object", "Write-Verbose")
+        $Fakes = @("Get-ADDomain", "Export-Excel", "Get-OZO8601Date", "Get-OZOADUsers", "New-OZOLogger", "Get-OZOPropertyValue", "Test-OZOProcessScript", "ConvertTo-OZOExcelLiteral")
+        $BuiltIns = @("ForEach-Object", "Get-Command", "Get-Date", "Get-Location", "Join-Path", "New-TimeSpan", "Select-Object", "Set-StrictMode", "Write-Verbose")
         $Called = @($script:CommandAsts | ForEach-Object { $_.GetCommandName() } | Sort-Object -Unique)
         $Called.Count | Should -BeGreaterThan 5
         @($Called | Where-Object { $Fakes -notcontains $_ -and $BuiltIns -notcontains $_ }) | Should -BeNullOrEmpty

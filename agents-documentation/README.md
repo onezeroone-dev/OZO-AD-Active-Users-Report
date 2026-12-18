@@ -32,9 +32,9 @@ anyone new. Commela builds the credits in the repo's root README from this
 list, so keep it accurate and don't remove past contributors.
 
 - Claude (consultant): onboarding setup and coordination
-- Pshelly: PowerShell expert; onboarding plan, code review and fixes (1.1.0), unit test suite, missing tests from Contesta's audit (1.1.0)
-- PaulBlart: security review (1.1.0)
+- Pshelly: PowerShell expert; onboarding plan, code review and fixes (1.1.0), unit test suite, missing tests from Contesta's audit (1.1.0); the switch to the OZO and OZOStrings module functions and its tests (1.1.1)
+- PaulBlart: security review (1.1.0); asked for the test against the real ImportExcel (1.1.1)
 - Lawra: licence, copyright and trademark wording; personal-data note (1.1.0)
-- Commela: comments, help and README documentation pass (1.1.0)
-- Contesta: test audit and independent run of the 1.1.0 suite (2026-12-13: green and sound, 73 tests)
+- Commela: comments, help and README documentation pass (1.1.0); wording pass (1.1.1)
+- Contesta: test audit and independent run of the 1.1.0 suite (2026-12-13: green and sound, 73 tests); test audit of 1.1.1
 - Linny: Active Directory lab run with real ImportExcel 7.8.10 (1.1.0)

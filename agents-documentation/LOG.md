@@ -2,6 +2,41 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-17 (Contesta: pre-publication re-run at `f985bc5`; green)
+
+- Agents: Contesta. Code and tests not edited. Sibling dev modules: OZO-PowerShell-Module `ae7fc37`, OZOStrings-PowerShell-Module `ae1c814` (D12 guard), both `development`.
+- Official run, unelevated, the documented commands from the repo root, with ImportExcel 7.8.10 (saved, not installed, in `%LOCALAPPDATA%\Temp\ozo-importexcel-scratch`) added to `PSModulePath`: **94 passed on Windows PowerShell 5.1.26100.10248 and PowerShell 7.6.11** (Pester 6.2.0, Windows 11 10.0.26300), exit 0, none skipped. All 9 real-ImportExcel tests ran.
+- Refusal: with only OZO 1.9.1 and OZOStrings 1.4.0 installed, the `#Requires` exit-code tests (`Tests/Unit/ExitCode.Tests.ps1:128`, `:145`) ran (none skipped) and passed.
+
+## 2026-12-16 AD lab run, consolidation Phase 3 (Linny)
+
+- Script 1.1.1 at `d3da078`, run on the AD lab **DC** (Windows Server 2025, WinPS 5.1.26100.1591; the client was busy) with ImportExcel 7.8.10, OZOAD 1.1.1, OZOLogger 1.2.1 and the dev OZO 1.10.0 (`4a3d60d`) and OZOStrings 1.5.0 (`2159252`) installed for all users. Test users in a temporary OU, deleted afterwards. **All checks pass.**
+- Guard (`ConvertTo-OZOExcelLiteral`), read back with `[OfficeOpenXml.ExcelPackage]`: Surname `=1+1`/`@At`, GivenName `+SUM(1,2)`/`-Minus`, Title `-2+3`/`https://example.invalid/title`, Office `@SUM(A1)`/`+44 20 7946 0000`, Department `https://example.invalid/x`/`-5` are String cells with the literal text, empty `.Formula`, no `.Hyperlink`. Ordinary values unchanged: the 22 lab users' text, DateTime and Double cells as before.
+- Exit codes (`-File`): success 0; `-WhatIf` 0, no file; missing OutDir 1; existing report path 1 (41 canary files untouched). Log: `Process starting`, `Export Complete. Please see ...`, `Process complete`; errors logged on the failures.
+
+## 2026-12-16 Version-aware 5.1 skip for the exit-code tests (tests only)
+
+- Agents: Pshelly (briefed by the consultant).
+- The `-File` exit-code tests now skip only for an installed OZO or OZOStrings that meets the `#Requires` minimum, using `Get-OZORequiredVersion`, `Get-OZOChildModulePath` and `Get-OZOQualifyingModule` as in OZO-AD-Manage-Directory-Objects (it throws if no minimum is read). Older installed copies no longer skip them, so they run on 5.1 here.
+- Tests: 94 passed with ImportExcel 7.8.10, 85 passed and 9 skipped without, on 7.6.11 and 5.1. PSScriptAnalyzer clean.
+
+## 2026-12-16 Function consolidation, Phase 2 (1.1.1)
+
+- Agents: Pshelly (briefed by the consultant)
+- Replaced `GetPropertyValue`, `GetLiteralText` and the inline `-File` test with OZO 1.10.0 `Get-OZOPropertyValue`, `Test-OZOProcessScript` and OZOStrings 1.5.0 `ConvertTo-OZOExcelLiteral`; `#Requires` OZO 1.10.0 and OZOStrings 1.5.0 (new). Cells starting with tab or CR are now wrapped too (CHANGELOG).
+- Tests: dev-module functions copied into the fakes; `#Requires` version tests; real-module run; PaulBlart's real ImportExcel test. 83 passed, 7 skipped on 7.6.11 and 5.1; 90 passed with ImportExcel 7.8.10. PSScriptAnalyzer clean.
+
+## 2026-12-13 Gallery publish verified
+
+- Agents: consultant
+- The human signed and published 1.1.0; the consultant checked the Gallery nupkg (ID, version, Valid signature with thumbprint 19427FB7...529D, timestamped) against `git archive` of v1.1.0: match. AD lab VMs shut down.
+
+## 2026-12-13 Release v1.1.0 (merge-release)
+
+- Agents: consultant
+- PR #2 squash-merged to main (046a9f5); release v1.1.0: https://github.com/onezeroone-dev/OZO-AD-Active-Users-Report/releases/tag/v1.1.0. development rebuilt from main.
+- Next: the human signs and publishes 1.1.0 to the PowerShell Gallery; then the consultant verifies it.
+
 ## 2026-12-13 Third pass: the human's review (handoff)
 
 - Agents: consultant
