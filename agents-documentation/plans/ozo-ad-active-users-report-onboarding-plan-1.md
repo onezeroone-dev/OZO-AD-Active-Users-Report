@@ -1,6 +1,8 @@
 # OZO AD Active Users Report: onboarding plan (variant 1)
 
-Author: Pshelly, 2026-12-04. Status: draft, awaiting the human's approval.
+Status: **Done** 2026-12-13. M1 to M4 finished and v1.1.0 released; later work is in STATUS.md.
+
+Author: Pshelly, 2026-12-04.
 
 The script exports every enabled AD user to an Excel workbook. It is small
 (128 lines, one class), published to the PowerShell Gallery at 1.0.0, and has
